@@ -48,20 +48,19 @@ namespace Karpach.RemoteShutdown.Controller
 
         /// <summary>
         /// The form is shown from a background (HTTP) thread, so Windows' foreground lock
-        /// prevents it from being activated normally. Force it to the top of the z-order
-        /// and temporarily attach to the foreground thread's input to grab focus.
+        /// prevents it from being activated normally. Temporarily attach to the foreground
+        /// thread's input to grab focus. This is best effort: Windows can still refuse (e.g.
+        /// elevated foreground window), in which case TopMost keeps the form visible.
         /// </summary>
         private void BringToForeground()
         {
-            TopMost = true;
-
+            // There is no foreground window e.g. during a desktop switch
             IntPtr foregroundWindow = GetForegroundWindow();
-            uint foregroundThread = GetWindowThreadProcessId(foregroundWindow, IntPtr.Zero);
+            uint foregroundThread = foregroundWindow == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foregroundWindow, IntPtr.Zero);
             uint currentThread = GetCurrentThreadId();
-            bool attached = foregroundThread != currentThread && AttachThreadInput(currentThread, foregroundThread, true);
+            bool attached = foregroundThread != 0 && foregroundThread != currentThread && AttachThreadInput(currentThread, foregroundThread, true);
             try
             {
-                SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
                 SetForegroundWindow(Handle);
                 Activate();
                 btnAbort.Focus();
@@ -74,11 +73,6 @@ namespace Karpach.RemoteShutdown.Controller
                 }
             }
         }
-
-        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        private const uint SWP_NOSIZE = 0x0001;
-        private const uint SWP_NOMOVE = 0x0002;
-        private const uint SWP_SHOWWINDOW = 0x0040;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -94,9 +88,6 @@ namespace Karpach.RemoteShutdown.Controller
 
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
     }
 }
 
