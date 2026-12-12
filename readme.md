@@ -68,6 +68,8 @@ Simply add the parameter ?delay={seconds} to your get request
 
 * http://remote-host-name:5001/secret/command?delay=60
 
+On PCs that only support Modern Standby (S0 low power idle), Windows has no classic sleep state, so the `suspend` command turns the screen off, which puts such PCs into Modern Standby. If Windows refuses a suspend or hibernate request, a notification is shown from the tray icon (unless the icon is hidden).
+
 The application can be easily used with IFTTT or AutoVoice to shutdown PC remotely.
 
 ## Support my work

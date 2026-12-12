@@ -65,6 +65,9 @@ namespace Karpach.RemoteShutdown.Controller
                 Visible = !Settings.Default.HideTrayIcon
             };
 
+            _trayCommandHelper.CommandFailed += (s, message) =>
+                _trayIcon.ShowBalloonTip(10000, "Remote Shutdown", message, ToolTipIcon.Error);
+
             // Initialize global hotkey for revealing tray icon (Ctrl+Shift+Alt+R)
             _hotkeyHelper = new GlobalHotkeyHelper();
             _hotkeyHelper.HotkeyPressed += OnRevealHotkeyPressed;
