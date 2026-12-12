@@ -10,15 +10,15 @@ namespace Karpach.RemoteShutdown.Controller.Helpers
 {
     public class TrayCommandHelper : ITrayCommandHelper
     {
+        private readonly IPowerHelper _powerHelper;
         private TrayCommand[] _commands;
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern IntPtr SendMessage(
-            IntPtr hWnd,
-            UInt32 msg,
-            IntPtr wParam,
-            IntPtr lParam
-        );
+        public event EventHandler<string> CommandFailed;
+
+        public TrayCommandHelper(IPowerHelper powerHelper)
+        {
+            _powerHelper = powerHelper;
+        }
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern bool LockWorkStation();
@@ -49,7 +49,10 @@ namespace Karpach.RemoteShutdown.Controller.Helpers
             switch (commandType)
             {
                 case TrayCommandType.Hibernate:
-                    Application.SetSuspendState(PowerState.Hibernate, true, Settings.Default.DisableWakeEvent);
+                    if (!_powerHelper.SetSuspendState(PowerState.Hibernate, Settings.Default.DisableWakeEvent))
+                    {
+                        CommandFailed?.Invoke(this, "Windows could not hibernate this PC. Hibernation may be turned off (run \"powercfg /hibernate on\" as administrator).");
+                    }
                     break;
 				case TrayCommandType.Restart:
                     Process.Start("shutdown", "/r /t 0");
@@ -58,15 +61,19 @@ namespace Karpach.RemoteShutdown.Controller.Helpers
                     Process.Start("shutdown", "/s /t 0");
                     break;
                 case TrayCommandType.Suspend:
-                    Application.SetSuspendState(PowerState.Suspend, true, Settings.Default.DisableWakeEvent);
+                    if (_powerHelper.IsModernStandby)
+                    {
+                        // Modern Standby (S0 low power idle) PCs have no S1-S3 state for SetSuspendState to enter.
+                        // Windows enters Modern Standby when the display turns off instead.
+                        _powerHelper.TurnScreenOff();
+                    }
+                    else if (!_powerHelper.SetSuspendState(PowerState.Suspend, Settings.Default.DisableWakeEvent))
+                    {
+                        CommandFailed?.Invoke(this, "Windows could not suspend this PC.");
+                    }
                     break;
                 case TrayCommandType.TurnScreenOff:
-                    SendMessage(
-                        (IntPtr)0xffff, // HWND_BROADCAST
-                        0x0112,         // WM_SYSCOMMAND
-                        (IntPtr)0xf170, // SC_MONITORPOWER
-                        (IntPtr)0x0002  // POWER_OFF
-                    );
+                    _powerHelper.TurnScreenOff();
                     break;
                 case TrayCommandType.ForceShutdown:
                     Process.Start("shutdown", "/s /f /t 10");

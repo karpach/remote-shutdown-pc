@@ -20,6 +20,7 @@ namespace Karpach.RemoteShutdown.Controller
         static void Main()
         {
             var builder = new ContainerBuilder();
+            builder.RegisterType<PowerHelper>().As<IPowerHelper>().SingleInstance();
             builder.RegisterType<TrayCommandHelper>().As<ITrayCommandHelper>().SingleInstance();
             builder.RegisterType<ControllerApplicationContext>().AsSelf();
             builder.RegisterType<SettingsForm>().AsSelf();
